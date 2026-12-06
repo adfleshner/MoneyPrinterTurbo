@@ -14,6 +14,7 @@ sys.path.insert(0, str(Path(__file__).parent.parent.parent))
 
 from app.config import config
 from app.services import bgm, elevenlabs_music, sonilo, voice
+from test.services.masked_secret import assert_masked_saved
 
 
 ROOT_DIR = Path(__file__).parent.parent.parent
@@ -362,7 +363,7 @@ class TestWebuiBackgroundMusic(unittest.TestCase):
                 prompt_input = self._widget_by_key(
                     app.text_input, "sonilo_bgm_prompt_input"
                 )
-                self.assertEqual(api_key_input.value, "saved-test-key")
+                assert_masked_saved(api_key_input)
                 self.assertEqual(
                     api_key_input.label,
                     self._translation(locale, "Sonilo API Key"),
@@ -438,7 +439,7 @@ class TestWebuiBackgroundMusic(unittest.TestCase):
                 prompt_input = self._widget_by_key(
                     app.text_input, "elevenlabs_music_prompt_input"
                 )
-                self.assertEqual(api_key_input.value, "saved-elevenlabs-key")
+                assert_masked_saved(api_key_input)
                 self.assertEqual(
                     api_key_input.label,
                     self._translation(locale, "ElevenLabs Music API Key"),
@@ -485,7 +486,7 @@ class TestWebuiBackgroundMusic(unittest.TestCase):
                 )
             ]
             self.assertEqual(len(shared_inputs), 1)
-            self.assertEqual(shared_inputs[0].value, "key-A")
+            assert_masked_saved(shared_inputs[0])
             self.assertFalse(
                 any(
                     str(getattr(item, "key", "")).startswith(
@@ -499,7 +500,7 @@ class TestWebuiBackgroundMusic(unittest.TestCase):
             updated_input = self._widget_by_key(
                 app.text_input, "elevenlabs_api_key_input"
             )
-            self.assertEqual(updated_input.value, "key-B")
+            assert_masked_saved(updated_input)
             self.assertEqual(test_config["api_key"], "key-B")
 
         self.assertEqual([str(item.value) for item in app.exception], [])

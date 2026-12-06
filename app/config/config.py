@@ -12,6 +12,7 @@ import toml
 from loguru import logger
 
 from app import __version__, paths
+from app.security import env_overrides as _env_overrides
 
 root_dir = str(paths.runtime_root())
 config_file = f"{root_dir}/config.toml"
@@ -609,6 +610,7 @@ def save_config():
     这仍然保留项目现有的单用户全局配置语义，不额外引入复杂的多用户配置系统；
     主要用于避免多标签页或快速 rerun 时损坏配置文件。
     """
+    global _file_snapshot
     with _config_save_lock:
         config_to_save = dict(_cfg)
         config_to_save["app"] = dict(app)
@@ -622,6 +624,11 @@ def save_config():
         config_to_save["voxcpm"] = dict(voxcpm)
         config_to_save["ui"] = dict(ui)
         config_to_save["diagnostics"] = dict(diagnostics)
+        # Values that came from MPT__* environment variables must never be
+        # written to disk; put back what the file had (or drop the key).
+        config_to_save = _env_overrides.restore_persisted_values(
+            config_to_save, _file_snapshot, _env_overrides_loaded
+        )
         serialized_config = toml.dumps(config_to_save, encoder=_ConfigTomlEncoder())
 
         # WebUI 完整 rerun 结束时会调用保存。内容没有变化时直接返回，避免每次
@@ -631,6 +638,7 @@ def save_config():
                 if f.read() == serialized_config:
                     _cfg.clear()
                     _cfg.update(config_to_save)
+                    _file_snapshot = copy.deepcopy(config_to_save)
                     return
         except (OSError, UnicodeError):
             pass
@@ -662,12 +670,41 @@ def save_config():
                     os.fsync(f.fileno())
             _cfg.clear()
             _cfg.update(config_to_save)
+            _file_snapshot = copy.deepcopy(config_to_save)
         finally:
             if temp_path and os.path.exists(temp_path):
                 os.remove(temp_path)
 
 
 _cfg = load_config()
+# Snapshot of what is on disk, used to keep env-provided secrets out of saves.
+_file_snapshot = copy.deepcopy(_cfg)
+CONFIG_SECTIONS = frozenset(
+    {
+        "diagnostics", "app", "whisper", "proxy", "azure", "siliconflow",
+        "minimax_tts", "elevenlabs", "chatterbox", "kokoro", "fish_audio",
+        "voxcpm", "ui",
+    }
+)
+_env_overrides_loaded = _env_overrides.parse_env_overrides(os.environ, CONFIG_SECTIONS)
+if _env_overrides_loaded:
+    for _section in _env_overrides_loaded.values:
+        if _section != _env_overrides.TOP_LEVEL:
+            _cfg.setdefault(_section, {})
+    _env_overrides.apply_overrides(
+        {name: _cfg[name] for name in _env_overrides_loaded.values if name},
+        _cfg,
+        _env_overrides_loaded,
+    )
+    # Log only which keys were overridden, never their values.
+    logger.info(
+        "config overrides from environment: "
+        + ", ".join(
+            f"{section or '<top>'}.{key}"
+            for section, entries in sorted(_env_overrides_loaded.values.items())
+            for key in sorted(entries)
+        )
+    )
 diagnostics = _SynchronizedConfig(_cfg.get("diagnostics", {}))
 app = _SynchronizedConfig(_cfg.get("app", {}))
 whisper = _cfg.get("whisper", {})
@@ -691,7 +728,7 @@ ui = _SynchronizedConfig(
 
 hostname = socket.gethostname()
 
-log_level = _cfg.get("log_level", "DEBUG")
+log_level = _cfg.get("log_level", "INFO")
 listen_host = _cfg.get("listen_host", "0.0.0.0")
 listen_port = _cfg.get("listen_port", 8080)
 project_name = _cfg.get("project_name", "MoneyPrinterTurbo")

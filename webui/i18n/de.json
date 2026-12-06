@@ -515,6 +515,10 @@
     "Open Storage Folder Short": "Öffnen",
     "Storage Folder Invalid": "Geben Sie den absoluten Pfad zu einem beschreibbaren Ordner ein.",
     "Storage Folder Open Failed": "Der Ordner konnte nicht geöffnet werden.",
-    "Storage Folder Restart": "Starten Sie die App neu, um den neuen Ordner zu verwenden. Vorhandene Dateien bleiben im ursprünglichen Ordner."
+    "Storage Folder Restart": "Starten Sie die App neu, um den neuen Ordner zu verwenden. Vorhandene Dateien bleiben im ursprünglichen Ordner.",
+    "Secret Saved Placeholder": "Saved (hidden). Type to replace.",
+    "Key Backup Disabled": "Key export and import are disabled in this build because the page has no login of its own. Keys are stored in config.toml or MPT__ environment variables on the server; back those up instead.",
+    "Config File Only Setting": "{label} can only be set in config.toml (app.{key}) or the environment, not from the browser.",
+    "Clear Saved Secret": "Clear saved key"
   }
 }

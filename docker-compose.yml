@@ -1,24 +1,66 @@
-x-common-volumes: &common-volumes
-  - ./:/MoneyPrinterTurbo
+# Local (single-machine) deployment. Ports are bound to 127.0.0.1 only.
+# For a home server reachable from your LAN, layer the auth proxy on top:
+#   docker compose -f docker-compose.yml -f docker-compose.homeserver.yml up -d
+# See SECURITY.md.
+#
+# Runtime state lives in ./data (config.toml, storage/, resource/, models/).
+# Run as your own uid so files in ./data stay editable on the host:
+#   export MPT_UID=$(id -u) MPT_GID=$(id -g)
+
+x-hardening: &hardening
+  user: "${MPT_UID:-10001}:${MPT_GID:-10001}"
+  read_only: true
+  tmpfs:
+    - /tmp
+  cap_drop:
+    - ALL
+  security_opt:
+    - no-new-privileges:true
+  restart: unless-stopped
 
 services:
   webui:
+    <<: *hardening
     build:
       context: .
       dockerfile: Dockerfile
+    image: moneyprinterturbo:local
     container_name: "moneyprinterturbo-webui"
     ports:
       - "127.0.0.1:8501:8501"
-    command: [ "streamlit", "run", "./webui/Main.py", "--server.address=0.0.0.0", "--server.port=8501", "--browser.serverAddress=127.0.0.1", "--server.enableCORS=True", "--browser.gatherUsageStats=False", "--client.toolbarMode=minimal", "--logger.hideWelcomeMessage=True", "--server.showEmailPrompt=False" ]
-    volumes: *common-volumes
-    restart: always
+    command: [ "streamlit", "run", "./webui/Main.py", "--server.address=0.0.0.0", "--server.port=8501", "--browser.serverAddress=127.0.0.1", "--server.enableCORS=True", "--browser.gatherUsageStats=False", "--client.toolbarMode=minimal", "--logger.hideWelcomeMessage=True", "--server.showEmailPrompt=False", "--server.maxUploadSize=250" ]
+    environment:
+      MPT__APP__ALLOWED_HOSTS: "${MPT_ALLOWED_HOSTS:-localhost,127.0.0.1}"
+    volumes:
+      - ./data:/data
+    mem_limit: "${MPT_MEM_LIMIT:-6g}"
+    cpus: "${MPT_CPUS:-4}"
+    pids_limit: 512
+
   api:
-    build:
-      context: .
-      dockerfile: Dockerfile
+    <<: *hardening
+    image: moneyprinterturbo:local
     container_name: "moneyprinterturbo-api"
+    depends_on:
+      - webui
     ports:
       - "127.0.0.1:8080:8080"
     command: [ "python3", "main.py" ]
-    volumes: *common-volumes
-    restart: always
+    environment:
+      # Listening on 0.0.0.0 inside the container is required for port mapping;
+      # main.py refuses to start this way unless an API key is configured.
+      MPT__LISTEN_HOST: "0.0.0.0"
+      MPT__APP__API_KEY_FILE: /run/secrets/mpt_api_key
+      MPT__APP__ALLOWED_HOSTS: "${MPT_ALLOWED_HOSTS:-localhost,127.0.0.1}"
+    secrets:
+      - mpt_api_key
+    volumes:
+      - ./data:/data
+    mem_limit: "${MPT_MEM_LIMIT:-6g}"
+    cpus: "${MPT_CPUS:-4}"
+    pids_limit: 512
+
+secrets:
+  # Create once:  mkdir -p secrets && openssl rand -hex 32 > secrets/mpt_api_key && chmod 600 secrets/mpt_api_key
+  mpt_api_key:
+    file: ./secrets/mpt_api_key

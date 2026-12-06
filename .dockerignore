@@ -28,3 +28,7 @@ logs/
 
 storage/
 config.toml
+
+# Fork: runtime state and Docker secrets
+data/
+secrets/

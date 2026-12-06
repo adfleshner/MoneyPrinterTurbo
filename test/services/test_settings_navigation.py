@@ -15,6 +15,7 @@ from streamlit.testing.v1 import AppTest
 from app.config import config
 from app.models.llm_provider import get_llm_provider
 from app.services import chatgpt_oauth, codex_models, codex_oauth, voice
+from test.services.masked_secret import assert_masked_saved
 
 ROOT = Path(__file__).resolve().parents[2]
 FIELDS = {
@@ -310,7 +311,8 @@ def test_final_password_edit_is_saved_before_same_event_hides_provider():
             "pexels"
         )
         run(app)
-        assert app.text_input(key="pexels_api_keys_input").value == "finalkey"
+        assert_masked_saved(app.text_input(key="pexels_api_keys_input"))
+        assert settings["pexels_api_keys"] == ["finalkey"]
 
 
 def test_final_image_url_edit_is_saved_before_switching_provider():
@@ -346,9 +348,8 @@ def test_final_material_edit_survives_general_and_reopening():
         }
         app.session_state["settings_dialog_target_tab"] = "stock"
         run(app)
-        assert (
-            app.text_input(key="pexels_api_keys_input").value == "final-before-general"
-        )
+        assert_masked_saved(app.text_input(key="pexels_api_keys_input"))
+        assert settings["pexels_api_keys"] == ["final-before-general"]
         assert settings["video_source"] == "pexels"
 
 
@@ -371,7 +372,8 @@ def test_switching_video_preserves_final_edits_and_other_sections():
             app.text_input(key="openai_image_base_url_input").value
             == " https://images.example/v1 "
         )
-        assert app.text_input(key="pexels_api_keys_input").value == "final-stock-key"
+        assert_masked_saved(app.text_input(key="pexels_api_keys_input"))
+        assert settings["pexels_api_keys"] == ["final-stock-key"]
         assert assert_material_sections(app, "en") == {
             "ai_video": "muapi",
             "ai_image": "openai_image",
@@ -473,7 +475,10 @@ def test_pending_values_survive_hidden_widgets_while_task_holds_configuration():
                 key="settings_material_provider_stock_video_select_en"
             ).select("pexels")
             run(app)
-            assert app.text_input(key="pexels_api_keys_input").value == "pending-key"
+            assert_masked_saved(app.text_input(key="pexels_api_keys_input"))
+            assert config.snapshot_config_with_pending(settings)["pexels_api_keys"] == [
+                "pending-key"
+            ]
         finally:
             release.set()
             thread.join(5)

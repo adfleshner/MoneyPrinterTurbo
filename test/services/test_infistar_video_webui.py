@@ -8,6 +8,7 @@ from streamlit.testing.v1 import AppTest
 import pytest
 
 from app.config import config
+from test.services.masked_secret import assert_masked_saved
 
 WEBUI = Path(__file__).parents[2] / "webui/Main.py"
 
@@ -54,9 +55,7 @@ def test_infistar_video_models_specs_and_billing_confirmation(language):
         app.session_state["settings_material_providers"] = {"ai_video": "infistar"}
         app.run()
         assert not app.exception
-        assert (
-            app.text_input(key="infistar_video_api_key_input").value == "fake-video-key"
-        )
+        assert_masked_saved(app.text_input(key="infistar_video_api_key_input"))
         assert values["infistar_api_key"] == "fake-llm-key"
         messages = json.loads((WEBUI.parent / "i18n" / f"{language}.json").read_text(encoding="utf-8"))["Translation"]
         english = json.loads((WEBUI.parent / "i18n" / "en.json").read_text(encoding="utf-8"))["Translation"]

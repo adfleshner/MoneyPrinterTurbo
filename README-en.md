@@ -18,6 +18,11 @@ English | [简体中文](README.md) | [日本語](README-ja.md) | [Releases](htt
 
 </div>
 
+> **Fork note:** this fork adds security hardening for running on a home
+> server: no secrets sent to the browser, API refuses to run exposed without a
+> key, Host allow-list, non-root Docker image and an authenticating Caddy proxy.
+> Read [SECURITY.md](SECURITY.md) before deploying.
+
 ## Screenshots 🖥️
 
 <h4 align="center">WebUI</h4>

@@ -8,6 +8,7 @@ from streamlit.testing.v1 import AppTest
 
 from app.config import config
 from app.services import jalapeno_video as provider
+from webui.secret_inputs import clear_button_key
 
 WEBUI = Path(__file__).parents[2] / "webui/Main.py"
 
@@ -106,7 +107,8 @@ def test_video_key_override_and_endpoint_are_independent_of_llm(llm_provider):
         assert values["jalapeno_base_url"] == "https://llm.example/v1"
         assert values["volcengine_seedance_model"] == "ark-own-model"
         assert values["volcengine_seedance_api_key"] == "ark-key"
-        app.text_input(key="jalapeno_video_api_key_input").set_value("").run()
+        # Saved keys are masked; the explicit Clear button erases the override.
+        app.button(key=clear_button_key("jalapeno_video_api_key_input")).click().run()
         assert not app.exception
         assert provider.get_api_key(values) == "shared-key"
 

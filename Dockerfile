@@ -6,15 +6,27 @@ COPY --from=ghcr.io/astral-sh/uv:0.12.12 /uv /usr/local/bin/uv
 # Set the working directory in the container
 WORKDIR /MoneyPrinterTurbo
 
-# 设置/MoneyPrinterTurbo目录权限为777
-RUN chmod 777 /MoneyPrinterTurbo
+# Code stays root-owned and read-only to the app. All runtime state (config.toml,
+# storage/, resource/, models/) lives under MPT_HOME=/data, owned by an
+# unprivileged user. Upstream used chmod 777 on the code directory instead.
+RUN groupadd --system --gid 10001 mpt \
+    && useradd --system --uid 10001 --gid mpt --home-dir /data --shell /usr/sbin/nologin mpt \
+    && mkdir -p /data \
+    && chown mpt:mpt /data
 
-ENV PYTHONPATH="/MoneyPrinterTurbo"
+ENV PYTHONPATH="/MoneyPrinterTurbo" \
+    MPT_HOME="/data" \
+    HOME="/data" \
+    HF_HOME="/data/cache/huggingface" \
+    PYTHONDONTWRITEBYTECODE=1
 
 # 本地用户默认继续优先使用国内镜像；GitHub Actions 发布 GHCR 镜像时使用 default，
 # 避免海外 runner 访问国内镜像过慢导致镜像发布长时间卡住。
-ARG DOCKER_BUILD_MIRROR=china
-ARG PIP_USE_OFFICIAL=0
+# Fork default: official Debian and PyPI only. Pass --build-arg
+# DOCKER_BUILD_MIRROR=china --build-arg PIP_USE_OFFICIAL=0 to use the mainland
+# China mirrors upstream defaults to (PyPI mirrors are not hash-verified).
+ARG DOCKER_BUILD_MIRROR=default
+ARG PIP_USE_OFFICIAL=1
 
 # 系统依赖安装需要同时满足两点：国内环境保留镜像回退能力，所有镜像均
 # 失败时必须让 Docker 构建立刻失败。旧循环最后执行的 sleep 总会返回 0，
@@ -104,7 +116,10 @@ RUN export UV_HTTP_TIMEOUT=60 UV_HTTP_RETRIES=3; \
 COPY . .
 
 # Expose the port the app runs on
-EXPOSE 8501
+EXPOSE 8501 8080
+
+USER mpt
+VOLUME ["/data"]
 
 # 容器内部必须监听 0.0.0.0，宿主机仍通过 docker 端口映射限制为 127.0.0.1。
 # browser.serverAddress 只决定浏览器展示的访问地址，不能替代 server.address。
@@ -115,6 +130,7 @@ CMD ["streamlit", "run", "./webui/Main.py", "--server.address=0.0.0.0", "--serve
 
 # 2. Run the Docker container using the following command
 ## For Linux or MacOS:
-# docker run -v $(pwd)/config.toml:/MoneyPrinterTurbo/config.toml -v $(pwd)/storage:/MoneyPrinterTurbo/storage -p 127.0.0.1:8501:8501 moneyprinterturbo
+# docker run -v $(pwd)/data:/data -p 127.0.0.1:8501:8501 moneyprinterturbo
 ## For Windows:
-# docker run -v ${PWD}/config.toml:/MoneyPrinterTurbo/config.toml -v ${PWD}/storage:/MoneyPrinterTurbo/storage -p 127.0.0.1:8501:8501 moneyprinterturbo
+# docker run -v ${PWD}/data:/data -p 127.0.0.1:8501:8501 moneyprinterturbo
+## For a home server, use docker-compose.yml + docker-compose.homeserver.yml (see SECURITY.md).

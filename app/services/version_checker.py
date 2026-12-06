@@ -209,6 +209,15 @@ class AsyncUpdateChecker:
 _ASYNC_UPDATE_CHECKER = AsyncUpdateChecker()
 
 
-def poll_available_update(current_version: str) -> UpdateCheckSnapshot:
-    """读取全局后台检查器状态，避免不同 Streamlit 会话重复请求 GitHub。"""
+def poll_available_update(
+    current_version: str, enabled: bool = True
+) -> UpdateCheckSnapshot:
+    """读取全局后台检查器状态，避免不同 Streamlit 会话重复请求 GitHub。
+
+    ``enabled=False`` (config ``app.check_for_updates = false``) makes no
+    network request at all and reports "no update", for deployments that
+    default-deny egress or don't want the GitHub call.
+    """
+    if not enabled:
+        return UpdateCheckSnapshot(complete=True)
     return _ASYNC_UPDATE_CHECKER.poll(current_version)
