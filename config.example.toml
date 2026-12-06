@@ -1,13 +1,22 @@
 # MoneyPrinterTurbo configuration example.
 # The app copies this file to config.toml on first run. Keep API keys and other
 # credentials in config.toml; do not commit your local config.toml.
+#
+# Any key can instead come from the environment, which is the recommended way
+# to pass secrets in Docker. Env values are never written back to this file:
+#   MPT__<KEY>                  top-level key       e.g. MPT__LOG_LEVEL=INFO
+#   MPT__<SECTION>__<KEY>       [section] key       e.g. MPT__APP__API_KEY=...
+#   MPT__<SECTION>__<KEY>_FILE  read from a file    e.g. MPT__APP__API_KEY_FILE=/run/secrets/mpt_api_key
+# See SECURITY.md for the full hardening guide.
 
 # =============================================================================
 # API Service / API 服务
 # =============================================================================
-# Log level: DEBUG, INFO, WARNING, or ERROR.
-log_level = "DEBUG"
+# Log level: DEBUG, INFO, WARNING, or ERROR. DEBUG logs full prompts and scripts.
+log_level = "INFO"
 # Use 127.0.0.1 for local-only access. 0.0.0.0 listens on all network interfaces.
+# The API refuses to start on a non-loopback address while app.api_key is empty
+# (override with MPT_ALLOW_UNAUTHENTICATED_BIND=1 only if another layer enforces auth).
 listen_host = "0.0.0.0"
 listen_port = 8080
 
@@ -50,6 +59,18 @@ openai_chatgpt_timeout = ""
 # 任务产物下载同样需要该请求头；浏览器地址栏无法附加自定义请求头，启用鉴权后
 # 应由 API 客户端携带请求头下载。
 api_key = ""
+
+# Host names the API answers to (Host header allow-list; blocks DNS rebinding).
+# Default when empty: localhost and 127.0.0.1. Add your server's LAN name/IP, or
+# the upstream name a reverse proxy sends. "*" disables the check.
+# Env form: MPT__APP__ALLOWED_HOSTS=api,localhost,192.168.1.20
+allowed_hosts = []
+# Serve /docs, /redoc and /openapi.json. Off by default: they map every route
+# for anyone who can reach the port.
+enable_api_docs = false
+# Let the WebUI ask api.github.com for the latest upstream release (no data
+# beyond a fixed User-Agent is sent). Set false for default-deny egress.
+check_for_updates = true
 
 # -----------------------------------------------------------------------------
 # General / 通用设置

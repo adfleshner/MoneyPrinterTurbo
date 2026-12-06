@@ -8,6 +8,7 @@ from streamlit.testing.v1 import AppTest
 
 from app.config import config
 from app.services import voice
+from test.services.masked_secret import assert_masked_saved
 
 
 ROOT_DIR = Path(__file__).parent.parent.parent
@@ -243,7 +244,7 @@ def test_voxcpm_reconnect_restores_saved_key_instead_of_clearing_it():
         app.run()
 
     assert test_config["api_key"] == "saved-voxcpm-key"
-    assert app.session_state["voxcpm_api_key_input"] == "saved-voxcpm-key"
+    assert_masked_saved(_widget_by_key(app.text_input, "voxcpm_api_key_input"))
     assert [str(item.value) for item in app.exception] == []
 
 
@@ -272,7 +273,7 @@ def test_elevenlabs_reconnect_restores_saved_key_before_loading_voices():
         app.run()
 
     assert test_config["api_key"] == "saved-key"
-    assert app.session_state["elevenlabs_api_key_input"] == "saved-key"
+    assert_masked_saved(_widget_by_key(app.text_input, "elevenlabs_api_key_input"))
     assert get_voices.call_count >= 1
     assert all(call.args == ("saved-key",) for call in get_voices.call_args_list)
     assert [str(item.value) for item in app.exception] == []
@@ -300,7 +301,7 @@ def test_elevenlabs_environment_key_is_used_without_persisting_it():
         app.run()
 
     assert test_config["api_key"] == ""
-    assert app.session_state["elevenlabs_api_key_input"] == "env-key"
+    assert_masked_saved(_widget_by_key(app.text_input, "elevenlabs_api_key_input"))
     assert get_voices.call_count >= 1
     assert all(call.args == ("env-key",) for call in get_voices.call_args_list)
     assert [str(item.value) for item in app.exception] == []
@@ -322,7 +323,7 @@ def test_minimax_reconnect_restores_saved_tts_key():
         app.run()
 
     assert test_config["api_key"] == "saved-tts-key"
-    assert app.session_state["minimax_tts_api_key_input"] == "saved-tts-key"
+    assert_masked_saved(_widget_by_key(app.text_input, "minimax_tts_api_key_input"))
     assert [str(item.value) for item in app.exception] == []
 
 
@@ -348,7 +349,7 @@ def test_minimax_shared_llm_key_is_not_duplicated_in_tts_config():
 
     api_key_input = _widget_by_key(app.text_input, "minimax_tts_api_key_input")
     endpoint_select = _widget_by_key(app.selectbox, "minimax_tts_endpoint_select")
-    assert api_key_input.value == "shared-cn-key"
+    assert_masked_saved(api_key_input)
     assert test_config["api_key"] == ""
     assert endpoint_select.value == voice.MINIMAX_TTS_CN_URL
     assert endpoint_select.disabled

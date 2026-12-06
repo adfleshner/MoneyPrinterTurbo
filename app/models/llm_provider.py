@@ -13,6 +13,11 @@ class LLMProviderField:
     required: bool = False
     secret: bool = False
     default_value: str = ""
+    # False for fields that name an executable or other host-level resource.
+    # The WebUI has no login of its own, so letting it edit such a field would
+    # let any visitor choose what the server runs. Set these in config.toml or
+    # via MPT__APP__<KEY> instead.
+    webui_editable: bool = True
 
 
 @dataclass(frozen=True, slots=True)
@@ -672,7 +677,7 @@ LLM_PROVIDER_REGISTRY = (
         show_base_url=False,
         requires_model_name=False,
         extra_fields=(
-            LLMProviderField("cli_path", "Claude CLI Path"),
+            LLMProviderField("cli_path", "Claude CLI Path", webui_editable=False),
             LLMProviderField("timeout", "Timeout (seconds)", default_value="300"),
         ),
     ),

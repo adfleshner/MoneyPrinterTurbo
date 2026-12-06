@@ -5,6 +5,7 @@ from streamlit.testing.v1 import AppTest
 
 from app.config import config
 from app.services import useapi
+from test.services.masked_secret import assert_masked_saved
 
 
 ROOT_DIR = Path(__file__).parent.parent.parent
@@ -90,7 +91,7 @@ def test_useapi_settings_show_token_and_model_choice():
 
         assert not app.exception
         token = app.text_input(key="useapi_api_token_input")
-        assert token.value == "review-only-fake-token"
+        assert_masked_saved(token)
         assert "utm_source=moneyprinterturbo" in token.label
         model = app.selectbox(key="useapi_video_model_select_en")
         assert model.value == "seedance-2.0-fast"
@@ -142,11 +143,12 @@ def test_useapi_image_settings_share_the_token_with_the_video_section():
         ]
         image_token = app.text_input(key="useapi_image_api_token_input")
         video_token = app.text_input(key="useapi_api_token_input")
-        assert image_token.value == video_token.value == "first-fake-token"
+        assert_masked_saved(image_token)
+        assert_masked_saved(video_token)
 
         image_token.set_value(" second-fake-token ").run()
         assert values["useapi_api_token"] == "second-fake-token"
-        assert app.text_input(key="useapi_api_token_input").value == "second-fake-token"
+        assert_masked_saved(app.text_input(key="useapi_api_token_input"))
         assert values["useapi_api_token"] == "second-fake-token"
 
         model.select("nano-banana-2").run()

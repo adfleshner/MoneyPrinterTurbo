@@ -10,6 +10,7 @@ from app.config import config
 from app.services import kimi_code_oauth
 from app.services import llm
 from webui import kimi_login
+from test.services.masked_secret import assert_masked_saved
 
 
 ROOT_DIR = Path(__file__).parent.parent.parent
@@ -312,17 +313,16 @@ def test_ai_video_settings_prioritize_sponsors_and_own_shengsuan_key():
             app.text_input,
             "loomloom_api_token_input",
         )
-        assert settings_token.value == "initial-token"
+        assert_masked_saved(settings_token)
         assert all(item.key != "loomloom_user_api_token" for item in app.text_input)
 
         settings_token.set_value("settings-token").run()
         assert app_config["loomloom_api_token"] == "settings-token"
-        assert (
+        assert_masked_saved(
             _widget_by_key(
                 app.text_input,
                 "loomloom_api_token_input",
-            ).value
-            == "settings-token"
+            )
         )
         assert [str(item.value) for item in app.exception] == []
 

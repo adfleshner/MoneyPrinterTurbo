@@ -515,6 +515,10 @@
     "Open Storage Folder Short": "Buka",
     "Storage Folder Invalid": "Masukkan jalur absolut ke folder yang dapat ditulisi.",
     "Storage Folder Open Failed": "Folder tidak dapat dibuka.",
-    "Storage Folder Restart": "Mulai ulang aplikasi untuk menggunakan folder baru. File yang sudah ada tetap berada di folder asal."
+    "Storage Folder Restart": "Mulai ulang aplikasi untuk menggunakan folder baru. File yang sudah ada tetap berada di folder asal.",
+    "Secret Saved Placeholder": "Saved (hidden). Type to replace.",
+    "Key Backup Disabled": "Key export and import are disabled in this build because the page has no login of its own. Keys are stored in config.toml or MPT__ environment variables on the server; back those up instead.",
+    "Config File Only Setting": "{label} can only be set in config.toml (app.{key}) or the environment, not from the browser.",
+    "Clear Saved Secret": "Clear saved key"
   }
 }

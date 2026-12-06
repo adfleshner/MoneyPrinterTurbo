@@ -1,0 +1,43 @@
+# Authenticating reverse proxy for a home-server deployment. See SECURITY.md.
+#
+# - Only requests for {$MPT_PUBLIC_HOST} are served; any other Host header gets
+#   no site, which also defeats DNS-rebinding attacks.
+# - HTTPS with Caddy's internal CA ("tls internal"), so the basic-auth password
+#   is not sent in clear text over your LAN. Trust the CA once on your devices
+#   (see SECURITY.md) or accept the browser warning.
+# - Basic auth guards both the WebUI and the API. The API additionally requires
+#   its own x-api-key header.
+{
+	admin off
+	# Don't try to install the local CA into this container's trust store.
+	skip_install_trust
+}
+
+(common) {
+	tls internal
+	basic_auth {
+		{$MPT_PROXY_USER} {$MPT_PROXY_PASSWORD_HASH}
+	}
+	request_body {
+		max_size 250MB
+	}
+	header {
+		Strict-Transport-Security "max-age=31536000"
+		X-Content-Type-Options nosniff
+		Referrer-Policy no-referrer
+		-Server
+	}
+}
+
+https://{$MPT_PUBLIC_HOST}:8501 {
+	import common
+	reverse_proxy webui:8501
+}
+
+https://{$MPT_PUBLIC_HOST}:8080 {
+	import common
+	reverse_proxy api:8080 {
+		# The API's Host allow-list expects the upstream name, not the public one.
+		header_up Host {upstream_hostport}
+	}
+}

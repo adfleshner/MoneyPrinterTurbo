@@ -9,6 +9,7 @@ from fastapi import FastAPI, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.encoders import jsonable_encoder
 from fastapi.middleware.cors import CORSMiddleware
+from starlette.middleware.trustedhost import TrustedHostMiddleware
 from fastapi.responses import JSONResponse
 from fastapi.staticfiles import StaticFiles
 from loguru import logger
@@ -17,6 +18,7 @@ from app.config import config
 from app.controllers import base
 from app.models.exception import HttpException
 from app.router import root_api_router
+from app.security.network import is_truthy, parse_allowed_hosts
 from app.utils import utils
 
 
@@ -268,12 +270,18 @@ def get_application() -> FastAPI:
        FastAPI: Application object instance.
 
     """
+    # Interactive docs advertise every route to anyone who can reach the port.
+    # Off by default; set app.enable_api_docs = true while developing.
+    docs_enabled = is_truthy(config.app.get("enable_api_docs", False))
     instance = FastAPI(
         title=config.project_name,
         description=config.project_description,
         version=config.project_version,
         debug=False,
         lifespan=application_lifespan,
+        docs_url="/docs" if docs_enabled else None,
+        redoc_url="/redoc" if docs_enabled else None,
+        openapi_url="/openapi.json" if docs_enabled else None,
     )
     instance.include_router(root_api_router)
     instance.add_exception_handler(HttpException, exception_handler)
@@ -309,6 +317,13 @@ cors_allowed_origins = parse_cors_allowed_origins(
     os.getenv("CORS_ALLOWED_ORIGINS", "")
 )
 configure_browser_access(app, cors_allowed_origins)
+
+# Registered last so it is the outermost middleware: requests with an
+# unexpected Host header (DNS rebinding) are rejected before anything else runs.
+allowed_hosts = parse_allowed_hosts(config.app.get("allowed_hosts"))
+if allowed_hosts != ["*"]:
+    logger.info(f"trusted hosts: {', '.join(allowed_hosts)}")
+app.add_middleware(TrustedHostMiddleware, allowed_hosts=allowed_hosts)
 
 task_dir = utils.task_dir()
 app.mount("/tasks", StaticFiles(directory=task_dir, html=True), name="")

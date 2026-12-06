@@ -78,6 +78,8 @@ from app.utils.logging_utils import (
 )
 from app.utils import utils
 from app.utils.request_logging import trace_http_call
+from app.security.network import is_truthy
+from webui.secret_inputs import install_masked_password_inputs
 
 st.set_page_config(
     page_title="MoneyPrinterTurbo",
@@ -813,6 +815,17 @@ def tr(key):
     # 新功能优先维护中英文。其它语言缺少单项翻译时统一回退英文，避免在多个
     # locale 中复制相同英文后长期失去同步；英文也没有该键时才显示原始 key。
     return locales.get("en", {}).get("Translation", {}).get(key, key)
+
+
+def _update_checks_enabled():
+    """Whether the WebUI may call GitHub for release info (app.check_for_updates)."""
+    return is_truthy(config.app.get("check_for_updates", True))
+
+
+# Stored API keys must never be sent to the browser; see webui/secret_inputs.py.
+install_masked_password_inputs(
+    lambda: tr("Secret Saved Placeholder"), lambda: tr("Clear Saved Secret")
+)
 
 
 # -----------------------------------------------------------------------------
@@ -1827,7 +1840,9 @@ def _render_brand(available_update: str | None = None):
 @st.fragment(run_every="1s")
 def _render_pending_version_check():
     """检查未完成时只刷新品牌区域，避免阻塞或反复执行整页表单。"""
-    snapshot = version_checker.poll_available_update(config.project_version)
+    snapshot = version_checker.poll_available_update(
+        config.project_version, _update_checks_enabled()
+    )
     if snapshot.complete:
         # 检查完成后刷新一次整页，让顶部栏改为静态渲染并停止 fragment 轮询。
         # 该刷新发生在后台请求完成之后，不会延迟初始页面的其它内容。
@@ -1847,7 +1862,9 @@ def _render_top_bar():
         )
 
     with brand_col:
-        update_snapshot = version_checker.poll_available_update(config.project_version)
+        update_snapshot = version_checker.poll_available_update(
+            config.project_version, _update_checks_enabled()
+        )
         if update_snapshot.complete:
             _render_brand(update_snapshot.available_version)
         else:
@@ -3301,69 +3318,16 @@ def _render_settings_transfer(params):
 
 
 def _render_key_backup_settings(panel):
-    """渲染密钥备份的导出与恢复入口。"""
+    """Explain why key export/import is unavailable in this fork.
+
+    Upstream offered a one-click JSON export of every stored credential and an
+    import that rewrote them. The WebUI has no login, so that handed all keys
+    (and the ability to replace them) to anyone who could open the page. Keys
+    now live only in config.toml or MPT__* environment variables; back up that
+    file or your secret store instead. See SECURITY.md.
+    """
     with panel:
-        backup_message = st.session_state.pop("key_backup_message", None)
-        if backup_message:
-            message_type, message = backup_message
-            if message_type == "success":
-                st.success(message)
-            else:
-                st.error(message)
-
-        st.caption(tr("Key Backup Help"))
-        st.warning(tr("Key Backup Warning"))
-
-        backup_payload = _build_key_backup_payload(
-            _RUNTIME_CONFIG_SECTIONS, config.project_version
-        )
-        backup_key_count = _count_backup_keys(backup_payload["keys"])
-        st.caption(tr("Key Backup Summary").format(count=backup_key_count))
-        st.download_button(
-            tr("Export Keys"),
-            data=json.dumps(backup_payload, ensure_ascii=False, indent=2).encode(
-                "utf-8"
-            ),
-            file_name=KEY_BACKUP_FILE_NAME,
-            mime="application/json",
-            disabled=backup_key_count == 0,
-            use_container_width=True,
-            key="export_key_backup_button",
-            icon=":material/download:",
-        )
-
-        uploaded_backup = st.file_uploader(
-            tr("Import Keys"),
-            type=["json"],
-            key="key_backup_uploader",
-        )
-        if uploaded_backup is None:
-            return
-        if st.session_state.get("key_backup_file_id") == uploaded_backup.file_id:
-            return
-
-        st.session_state["key_backup_file_id"] = uploaded_backup.file_id
-        try:
-            restored_keys = _parse_key_backup(
-                uploaded_backup.getvalue(), _RUNTIME_CONFIG_SECTIONS
-            )
-        except Exception as e:
-            logger.warning(f"failed to import key backup: {e}")
-            st.session_state["key_backup_message"] = (
-                "error",
-                tr("Key Restore Failed"),
-            )
-        else:
-            restored_count = _apply_key_backup(restored_keys)
-            _save_runtime_config()
-            logger.info(f"restored keys from backup file: count={restored_count}")
-            st.session_state["key_backup_message"] = (
-                "success",
-                tr("Keys Restored").format(count=restored_count),
-            )
-        # 主页面上的 TTS 密钥输入框也需要读取恢复后的配置，因此整页刷新。
-        # 设置弹窗的打开状态保存在 session_state 中，刷新后会重新展开。
-        st.rerun(scope="app")
+        st.info(tr("Key Backup Disabled"))
 
 
 # -----------------------------------------------------------------------------
@@ -4971,6 +4935,15 @@ def _render_settings_dialog():
                 # 需要 Account ID；以后新增类似字段时无需再在 Main.py 增加判断。
                 for field in llm_provider_spec.extra_fields:
                     field_config_key = llm_provider_spec.config_key(field.config_suffix)
+                    if not field.webui_editable:
+                        # Host-level settings (e.g. which executable to run)
+                        # are config-file only; see LLMProviderField.
+                        llm_form_panel.caption(
+                            tr("Config File Only Setting").format(
+                                label=tr(field.label_key), key=field_config_key
+                            )
+                        )
+                        continue
                     field_value = llm_form_panel.text_input(
                         tr(field.label_key),
                         value=(
